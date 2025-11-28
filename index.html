@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🚙 九州 Map Code 導航儀表板 (最終版)</title>
+    <style>
+        :root {
+            --bg-dark: #121212;
+            --card-bg: #1e1e1e;
+            --text-main: #e0e0e0;
+            --text-muted: #a0a0a0;
+            --accent-blue: #4dabf7;  /* 導航 */
+            --accent-green: #69db7c; /* 複製/Map Code */
+            --accent-orange: #ff922b; /* 注意/加油 */
+            --accent-pink: #f06595;  /* 美食/購物 */
+            --border-radius: 12px;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding-bottom: 80px;
+        }
+
+        /* --- 頂部導航欄 --- */
+        header {
+            background: rgba(18, 18, 18, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 15px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; }
+        .logo-icon { font-size: 1.4rem; }
+        
+        /* 緊急功能列 */
+        .quick-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            padding: 10px;
+            background: #181818;
+        }
+
+        .quick-btn {
+            background: #2c2c2c;
+            color: #fff;
+            border: none;
+            padding: 8px 0;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            text-align: center;
+            text-decoration: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+        .quick-btn span { font-size: 1.2rem; }
+
+        /* --- 行程區塊 --- */
+        .day-container {
+            margin-bottom: 20px;
+        }
+
+        .day-header {
+            background: #25262b;
+            padding: 15px;
+            font-weight: bold;
+            color: var(--accent-blue);
+            font-size: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            border-top: 1px solid #333;
+            border-bottom: 1px solid #333;
+        }
+        
+        .day-content {
+            display: block; /* 預設展開 */
+        }
+        .day-content.collapsed { display: none; }
+
+        /* --- 地點卡片 --- */
+        .spot-card {
+            background: var(--card-bg);
+            margin: 12px 12px;
+            border-radius: var(--border-radius);
+            padding: 16px;
+            border-left: 4px solid #444;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* 根據類型改變左側邊框顏色 */
+        .spot-card.type-food { border-left-color: var(--accent-pink); }
+        .spot-card.type-hotel { border-left-color: var(--accent-green); }
+        .spot-card.type-drive { border-left-color: var(--accent-orange); }
+        .spot-card.type-shop { border-left-color: #9775fa; }
+
+        .spot-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .spot-name {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #fff;
+            line-height: 1.3;
+        }
+
+        .spot-tag {
+            font-size: 0.75rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #333;
+            color: #ccc;
+            white-space: nowrap;
+            margin-left: 8px;
+        }
+
+        /* Map Code 數據列 */
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #2c2c2c;
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+        }
+
+        .info-label { font-size: 0.75rem; color: #888; display: block; }
+        .info-value { font-family: monospace; font-size: 1.1rem; color: #fff; font-weight: 700; letter-spacing: 1px; }
+        
+        .copy-btn {
+            background: transparent;
+            border: 1px solid #555;
+            color: var(--accent-green);
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        /* 導航按鈕群 */
+        .action-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 12px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: transform 0.1s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn:active { transform: scale(0.97); }
+
+        .btn-nav { background: var(--accent-blue); color: #000; }
+        .btn-park { background: #343a40; color: #e0e0e0; border: 1px solid #444; }
+        .btn-full { grid-column: span 2; }
+        
+        /* 備註 */
+        .note-box {
+            margin-top: 12px;
+            font-size: 0.85rem;
+            color: #ccc;
+            background: rgba(255, 146, 43, 0.1);
+            padding: 8px;
+            border-radius: 6px;
+            display: flex;
+            gap: 8px;
+        }
+
+        /* Toast */
+        #toast {
+            visibility: hidden;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 50px;
+            padding: 12px 24px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            font-size: 0.9rem;
+            white-space: nowrap;
+        }
+        #toast.show { visibility: visible; animation: fadein 0.3s, fadeout 0.3s 2s forwards; }
+
+        @keyframes fadein { from {bottom: 10px; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 10px; opacity: 0;} }
+
+    </style>
+    <script>
+        function copyText(text) {
+            // Map Code copy: remove space and asterisk
+            const codeToCopy = text.replace(/ /g, '').replace(/\*/g, '');
+            navigator.clipboard.writeText(codeToCopy).then(() => {
+                const t = document.getElementById("toast");
+                t.textContent = "已複製 Map Code: " + text;
+                t.className = "show";
+                setTimeout(() => t.className = t.className.replace("show", ""), 2300);
+            });
+        }
+
+        function toggleDay(id) {
+            const el = document.getElementById(id);
+            el.classList.toggle('collapsed');
+        }
+    </script>
+</head>
+<body>
+
+    <header>
+        <h1><span class="logo-icon">🗺️</span> 九州 Map Code 導航</h1>
+        <div style="font-size:0.8rem; color:#aaa;">2025.11.29 - 12.03</div>
+    </header>
+
+    <div class="quick-bar">
+        <a href="http://googleusercontent.com/maps.google.com/search?q=加油站" target="_blank" class="quick-btn">
+            <span>⛽</span>加油
+        </a>
+        <a href="http://googleusercontent.com/maps.google.com/search?q=駐車場" target="_blank" class="quick-btn">
+            <span>🅿️</span>停車
+        </a>
+        <a href="http://googleusercontent.com/maps.google.com/search?q=コンビニ" target="_blank" class="quick-btn">
+            <span>🏪</span>超商
+        </a>
+        <a href="http://googleusercontent.com/maps.google.com/search?q=公衆トイレ" target="_blank" class="quick-btn">
+            <span>🚽</span>廁所
+        </a>
+    </div>
+
+    <div class="day-container">
+        <div class="day-header" onclick="toggleDay('day1')">
+            <span>Day 1 福岡 ➔ 熊本 (11/29)</span>
+            <span>▼</span>
+        </div>
+        <div id="day1" class="day-content">
+            
+            <div class="spot-card type-drive">
+                <div class="spot-top">
+                    <span class="spot-name">Budget 租車 福岡機場店</span>
+                    <span class="spot-tag">取車</span>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Budget+Rent-A-Car+Fukuoka+Airport" target="_blank" class="btn btn-nav btn-full">📍 Google 導航</a>
+                </div>
+                <div class="note-box">💡 記得準備：台灣駕照 + 日文譯本 + 護照</div>
+            </div>
+
+            <div class="spot-card type-shop">
+                <div class="spot-top">
+                    <span class="spot-name">全家便利商店 (補給點)</span>
+                    <span class="spot-tag">補給</span>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=FamilyMart+Fukuoka+Airport+Area" target="_blank" class="btn btn-nav btn-full">📍 導航去買吃的</a>
+                </div>
+            </div>
+
+            <div class="spot-card">
+                <div class="spot-top">
+                    <span class="spot-name">熊本熊廣場 (Kumamon Square)</span>
+                    <span class="spot-tag">景點</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code</span><span class="info-value">29 460 772*08</span></div>
+                    <button class="copy-btn" onclick="copyText('29 460 772*08')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Kumamon+Square" target="_blank" class="btn btn-nav">📍 Google 導航</a>
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Kumamon+Square+parking" target="_blank" class="btn btn-park">🅿️ 找車位</a>
+                </div>
+            </div>
+
+            <div class="spot-card">
+                <div class="spot-top">
+                    <span class="spot-name">櫻之馬場 城彩苑</span>
+                    <span class="spot-tag">景點</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code</span><span class="info-value">29 460 300*22</span></div>
+                    <button class="copy-btn" onclick="copyText('29 460 300*22')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Sakura+no+baba+Josaien" target="_blank" class="btn btn-nav btn-full">📍 Google 導航</a>
+                </div>
+            </div>
+
+            <div class="spot-card type-hotel">
+                <div class="spot-top">
+                    <span class="spot-name">熊本城景觀舒適公寓飯店</span>
+                    <span class="spot-tag">住宿</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code</span><span class="info-value">29 460 673*52</span></div>
+                    <button class="copy-btn" onclick="copyText('29 460 673*52')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Comfort+Hotel+Kumamoto+Castleview" target="_blank" class="btn btn-nav btn-full">🏨 導航去飯店</a>
+                </div>
+            </div>
+
+            <div class="spot-card type-food">
+                <div class="spot-top">
+                    <span class="spot-name">馬櫻 銀座通店 (馬肉料理)</span>
+                    <span class="spot-tag">晚餐</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code</span><span class="info-value">29 460 714*72</span></div>
+                    <button class="copy-btn" onclick="copyText('29 460 714*72')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Basakura+Ginza-dori" target="_blank" class="btn btn-nav">📍 Google 導航</a>
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Kumamoto+Ginza-dori+parking" target="_blank" class="btn btn-park">🅿️ 附近停車</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="day-container">
+        <div class="day-header" onclick="toggleDay('day2')">
+            <span>Day 2 阿蘇火山與由布院 (11/30)</span>
+            <span>▼</span>
+        </div>
+        <div id="day2" class="day-content">
+            <div class="spot-card type-drive">
+                <div class="spot-top">
+                    <span class="spot-name">草千里之濱</span>
+                    <span class="spot-tag">絕美拍照</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code</span><span class="info-value">256 456 676*00</span></div>
+                    <button class="copy-btn" onclick="copyText('256 456 676*00')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Kusasenrigahama" target="_blank" class="btn btn-nav btn-full">🌋 Google 導航</a>
+                </div>
+                <div class="note-box">🚗 山路蜿蜒，請保持車距安全駕駛。</div>
+            </div>
+
+            <div class="spot-card type-drive">
+                <div class="spot-top">
+                    <span class="spot-name">大觀峰展望所 (眺望阿蘇五岳)</span>
+                    <span class="spot-tag">絕景</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code</span><span class="info-value">256 704 370*57</span></div>
+                    <button class="copy-btn" onclick="copyText('256 704 370*57')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Daikanbo+Lookout" target="_blank" class="btn btn-nav btn-full">📍 Google 導航</a>
+                </div>
+            </div>
+
+            <div class="spot-card">
+                <div class="spot-top">
+                    <span class="spot-name">湯布院花卉村</span>
+                    <span class="spot-tag">童話小鎮</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code</span><span class="info-value">269 357 148*47</span></div>
+                    <button class="copy-btn" onclick="copyText('269 357 148*47')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Yufuin+Floral+Village" target="_blank" class="btn btn-nav">📍 Google 導航</a>
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Yufuin+parking" target="_blank" class="btn btn-park">🅿️ 找停車場</a>
+                </div>
+            </div>
+
+            <div class="spot-card type-food">
+                <div class="spot-top">
+                    <span class="spot-name">Milch 布丁半熟起司蛋糕 (總店)</span>
+                    <span class="spot-tag">必吃</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code</span><span class="info-value">269 313 586*88</span></div>
+                    <button class="copy-btn" onclick="copyText('269 313 586*88')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Milch+Yufuin" target="_blank" class="btn btn-nav btn-full">🍰 Google 導航</a>
+                </div>
+            </div>
+
+            <div class="spot-card type-hotel">
+                <div class="spot-top">
+                    <span class="spot-name">吉野桜 湯めぐりの館</span>
+                    <span class="spot-tag">住宿</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code (附近)</span><span class="info-value">269 357 117*85</span></div>
+                    <button class="copy-btn" onclick="copyText('269 357 117*85')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Yoshino+Sakura+Yumegurinoyakata" target="_blank" class="btn btn-nav btn-full">🛏️ Google 導航去民宿</a>
+                </div>
+                <div class="note-box">⚠️ Map Code 為附近區域代碼，請搭配 Google Map 確定最終入口。</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="day-container">
+        <div class="day-header" onclick="toggleDay('day3')">
+            <span>Day 3 野生動物 ➔ 博多還車 (12/01)</span>
+            <span>▼</span>
+        </div>
+        <div id="day3" class="day-content">
+            <div class="spot-card">
+                <div class="spot-top">
+                    <span class="spot-name">九州自然動物園 (African Safari)</span>
+                    <span class="spot-tag">親子必去</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code</span><span class="info-value">46 634 530*06</span></div>
+                    <button class="copy-btn" onclick="copyText('46 634 530*06')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Kyushu+African+Safari" target="_blank" class="btn btn-nav btn-full">🦁 Google 導航</a>
+                </div>
+            </div>
+
+            <div class="spot-card">
+                <div class="spot-top">
+                    <span class="spot-name">太宰府天滿宮</span>
+                    <span class="spot-tag">求學業</span>
+                </div>
+                <div class="info-row">
+                    <div><span class="info-label">Map Code (地區)</span><span class="info-value">55 364 076*88</span></div>
+                    <button class="copy-btn" onclick="copyText('55 364 076*88')">複製</button>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Dazaifu+Tenmangu+Shrine" target="_blank" class="btn btn-nav">📍 Google 導航</a>
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Dazaifu+Tenmangu+parking" target="_blank" class="btn btn-park">🅿️ 導航去停車場</a>
+                </div>
+            </div>
+
+            <div class="spot-card type-hotel">
+                <div class="spot-top">
+                    <span class="spot-name">TABISAI HOTEL TERRACE 博多</span>
+                    <span class="spot-tag">Check-in</span>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=TABISAI+HOTEL+TERRACE+Hakata" target="_blank" class="btn btn-nav btn-full">🏨 先去放行李</a>
+                </div>
+            </div>
+
+            <div class="spot-card type-drive" style="border-left-color: red;">
+                <div class="spot-top">
+                    <span class="spot-name">Budget 還車 (博多站筑紫口)</span>
+                    <span class="spot-tag" style="background:red; color:white">重要</span>
+                </div>
+                <div class="note-box" style="margin-bottom:10px; color:#ff8787;">⚠️ 必須加滿油還車</div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Gas+station+near+Budget+Hakata+Station" target="_blank" class="btn btn-nav" style="background:#e03131; color:white;">⛽ 附近加油</a>
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Budget+Rent-A-Car+Hakata+Chikushiguchi+Store" target="_blank" class="btn btn-nav">🏁 導航還車</a>
+                </div>
+            </div>
+
+            <div class="spot-card type-food">
+                <div class="spot-top">
+                    <span class="spot-name">燒肉 大東園 本店</span>
+                    <span class="spot-tag">19:30 訂位</span>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Yakiniku+Daitoen+Honten" target="_blank" class="btn btn-nav btn-full">🥩 Google 導航</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="day-container">
+        <div class="day-header" onclick="toggleDay('day4')">
+            <span>Day 4 福岡市區購物日 (12/02)</span>
+            <span>▼</span>
+        </div>
+        <div id="day4" class="day-content">
+            <div class="spot-card type-shop">
+                <div class="spot-top">
+                    <span class="spot-name">博多運河城 (Canal City)</span>
+                    <span class="spot-tag">購物</span>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Canal+City+Hakata" target="_blank" class="btn btn-nav btn-full">🛍️ Google 導航</a>
+                </div>
+            </div>
+
+            <div class="spot-card type-shop">
+                <div class="spot-top">
+                    <span class="spot-name">天神地下街</span>
+                    <span class="spot-tag">逛街避雨</span>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Tenjin+Chikagai" target="_blank" class="btn btn-nav btn-full">🛍️ Google 導航</a>
+                </div>
+                <div class="note-box">💡 記得帶護照辦退稅，使用 BicCamera/唐吉訶德優惠券</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="day-container">
+        <div class="day-header" onclick="toggleDay('day5')">
+            <span>Day 5 滿載而歸 (12/03)</span>
+            <span>▼</span>
+        </div>
+        <div id="day5" class="day-content">
+            <div class="spot-card type-drive">
+                <div class="spot-top">
+                    <span class="spot-name">福岡國際機場 (國際線)</span>
+                    <span class="spot-tag">回程</span>
+                </div>
+                <div class="action-grid">
+                    <a href="http://googleusercontent.com/maps.google.com/search?api=1&query=Fukuoka+International+Airport+International+Terminal" target="_blank" class="btn btn-nav btn-full">✈️ Google 導航</a>
+                </div>
+                <div class="note-box">17:55 前抵達機場，準備搭乘 20:55 班機</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+</body>
+</html>
